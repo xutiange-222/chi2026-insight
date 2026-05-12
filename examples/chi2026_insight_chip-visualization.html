@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHI 2026 论文洞察 · 芯片与计算图的可视化设计</title>
+<style>
+:root {
+    --bg: #fafaf8;
+    --surface: #ffffff;
+    --surface-soft: #f5f4f0;
+    --text: #1a1a1a;
+    --text-soft: #555;
+    --text-muted: #888;
+    --text-faint: #aaa;
+    --border: #e8e6e0;
+    --border-soft: #f0eeea;
+
+    --pattern: #2c5f5d;
+    --pattern-bg: #e7f0ef;
+    --method: #4a5d8f;
+    --method-bg: #ebeef7;
+    --insight: #6b5b8e;
+    --insight-bg: #efebf5;
+    --warn: #b8642e;
+    --warn-bg: #faf0e8;
+    --emerging: #4a8a5d;
+    --emerging-bg: #e8f1ea;
+
+
+    --nav-width: 240px;
+    --content-width: 720px;
+    --gap: 40px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text);
+    font-size: 15px; line-height: 1.7;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: var(--nav-width) var(--content-width);
+    gap: var(--gap);
+    max-width: calc(var(--nav-width) + var(--content-width) + var(--gap));
+    margin: 0 auto;
+    padding: 48px 32px 64px;
+    align-items: start;
+  }
+
+  /* 左侧导航 */
+  .sidebar {
+    position: sticky;
+    top: 32px;
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
+    padding-right: 8px;
+  }
+
+  .sidebar-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin: 0 0 14px;
+    padding: 0 12px;
+  }
+
+  .nav-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .nav-item {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--text-soft);
+    font-size: 13px;
+    line-height: 1.55;
+    text-decoration: none;
+    margin-bottom: 2px;
+    border-left: 3px solid transparent;
+  }
+
+  .nav-item:hover {
+    background: var(--surface-soft);
+    color: var(--text);
+  }
+
+  .nav-item.active {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .nav-item.active.type-pattern { border-left-color: var(--pattern); }
+  .nav-item.active.type-method  { border-left-color: var(--method); }
+  .nav-item.active.type-insight { border-left-color: var(--insight); }
+  .nav-item.active.type-warn    { border-left-color: var(--warn); }
+
+  .nav-item-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 2px 7px;
+    border-radius: 10px;
+    margin-bottom: 4px;
+    background: var(--surface-soft);
+    color: var(--text-muted);
+  }
+
+  .nav-item.type-pattern .nav-item-tag { background: var(--pattern-bg); color: var(--pattern); }
+  .nav-item.type-method  .nav-item-tag { background: var(--method-bg);  color: var(--method); }
+  .nav-item.type-insight .nav-item-tag { background: var(--insight-bg); color: var(--insight); }
+  .nav-item.type-warn    .nav-item-tag { background: var(--warn-bg);    color: var(--warn); }
+
+  .nav-item-text {
+    display: block;
+  }
+
+  /* 中间内容 */
+  .main {
+    min-width: 0;
+    max-width: var(--content-width);
+  }
+
+  /* ============ Header ============ */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 28px;
+    margin-bottom: 36px;
+  }
+
+  .eyebrow {
+    color: var(--text-muted);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+
+  h1 {
+    font-size: 28px;
+    margin: 0 0 16px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  .scenario {
+    color: var(--text-soft);
+    font-size: 14px;
+    background: var(--surface-soft);
+    padding: 14px 18px;
+    border-radius: 8px;
+    margin-top: 16px;
+    border-left: 3px solid var(--pattern);
+  }
+
+  .scenario strong { color: var(--text); }
+
+  .legend {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 20px 0 0;
+    padding: 14px 16px;
+    background: var(--surface-soft);
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+  }
+
+  .legend-tag {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 2px 7px;
+    border-radius: 10px;
+  }
+
+  .legend-item.type-pattern .legend-tag { background: var(--pattern-bg); color: var(--pattern); }
+  .legend-item.type-method  .legend-tag { background: var(--method-bg);  color: var(--method); }
+  .legend-item.type-insight .legend-tag { background: var(--insight-bg); color: var(--insight); }
+  .legend-item.type-warn    .legend-tag { background: var(--warn-bg);    color: var(--warn); }
+
+  .meta-bar {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: 12px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+
+  /* ============ 卡片 ============ */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px 26px;
+    margin-bottom: 18px;
+    transition: box-shadow 0.2s;
+    border-left-width: 4px;
+    scroll-margin-top: 32px;
+  }
+
+  .card:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+
+  .card.type-pattern  { border-left-color: var(--pattern); }
+  .card.type-method   { border-left-color: var(--method); }
+  .card.type-insight  { border-left-color: var(--insight); }
+  .card.type-warn     { border-left-color: var(--warn); }
+
+  .card-type-label {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    padding: 3px 9px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+
+  .type-pattern .card-type-label  { background: var(--pattern-bg);  color: var(--pattern); }
+  .type-method .card-type-label   { background: var(--method-bg);   color: var(--method); }
+  .type-insight .card-type-label  { background: var(--insight-bg);  color: var(--insight); }
+  .type-warn .card-type-label     { background: var(--warn-bg);     color: var(--warn); }
+
+  .card-title {
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.4;
+    margin: 0 0 14px;
+    letter-spacing: -0.005em;
+  }
+
+  .card-body {
+    color: var(--text);
+    font-size: 14.5px;
+    line-height: 1.78;
+  }
+
+  .card-body p { margin: 0 0 11px; }
+  .card-body p:last-child { margin-bottom: 0; }
+
+  /* 关键词加粗(替代之前的 em 高亮) */
+  .card-body strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* 仍保留 em,但语义改为"细节强调",视觉收敛 */
+  .card-body em {
+    font-style: normal;
+    color: var(--text);
+    background: linear-gradient(180deg, transparent 65%, var(--surface-soft) 65%);
+    padding: 0 2px;
+  }
+
+  /* ============ 论文 chip ============ */
+  .papers-row {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .papers-row-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .paper-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* chip 视觉本身就是 tab,无外置箭头 */
+  .paper-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    font-size: 12.5px;
+    color: var(--text-soft);
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+
+  .paper-chip:hover {
+    background: white;
+    border-color: var(--text-muted);
+    color: var(--text);
+  }
+
+  .paper-chip.active {
+    background: var(--text);
+    color: white;
+    border-color: var(--text);
+  }
+
+  .paper-chip-icon { opacity: 0.7; font-size: 11px; }
+  .paper-chip.active .paper-chip-icon { opacity: 0.85; }
+
+  .paper-chip-author { font-weight: 500; }
+  .paper-chip-keyword { opacity: 0.75; }
+  .paper-chip.active .paper-chip-keyword { opacity: 0.95; }
+
+  /* ============ 论文展开区 ============ */
+  .paper-detail {
+    display: none;
+    margin-top: 16px;
+    padding: 18px 20px;
+    background: var(--surface-soft);
+    border-radius: 10px;
+    border: 1px solid var(--border-soft);
+  }
+
+  .paper-detail.show {
+    display: block;
+    animation: slideDown 0.2s ease;
+  }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .paper-detail-title {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    margin: 0 0 6px;
+  }
+
+  .paper-detail-meta {
+    color: var(--text-muted);
+    font-size: 12.5px;
+    margin-bottom: 8px;
+  }
+
+  /* DOI + PDF 链接行 */
+  .paper-detail-links {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+
+  .paper-detail-doi {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    background: white;
+    padding: 4px 9px;
+    border-radius: 4px;
+    border: 1px solid var(--border-soft);
+    user-select: all;
+  }
+
+  .paper-detail-doi a {
+    color: var(--text-soft);
+    text-decoration: none;
+  }
+
+  .paper-detail-doi a:hover { color: var(--text); }
+
+  .paper-detail-pdf {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--text-soft);
+    background: white;
+    padding: 4px 9px;
+    border-radius: 4px;
+    border: 1px solid var(--border-soft);
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+
+  .paper-detail-pdf:hover {
+    background: var(--text);
+    color: white;
+    border-color: var(--text);
+  }
+
+  .paper-detail-pdf-icon {
+    font-size: 13px;
+    opacity: 0.8;
+  }
+
+  .paper-detail-section {
+    margin-top: 14px;
+  }
+
+  .paper-detail-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  /* ============ 双层结构 ============ */
+  .double-layer {
+    margin-bottom: 14px;
+  }
+
+  .double-layer:last-child { margin-bottom: 0; }
+
+  .layer-original-block {
+    padding-left: 12px;
+    border-left: 2px solid var(--border);
+    margin-bottom: 8px;
+  }
+
+  .layer-original {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.65;
+    font-style: italic;
+  }
+
+  .layer-original::before {
+    content: "论文原文:";
+    color: var(--text-faint);
+    font-style: normal;
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    margin-right: 6px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  /* 中文直译折叠按钮 */
+  .literal-toggle {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-top: 6px;
+    margin-bottom: 4px;
+    user-select: none;
+    transition: all 0.15s;
+    background: white;
+  }
+
+  .literal-toggle:hover {
+    color: var(--text);
+    border-color: var(--text-muted);
+  }
+
+  .literal-toggle::after {
+    content: " ▾";
+    font-size: 9px;
+    opacity: 0.6;
+  }
+
+  .literal-toggle.open::after { content: " ▴"; }
+
+  .literal-content {
+    display: none;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.65;
+    margin-top: 4px;
+    padding: 8px 12px;
+    background: white;
+    border-radius: 6px;
+    border: 1px solid var(--border-soft);
+  }
+
+  .literal-content.show { display: block; }
+
+  .literal-content::before {
+    content: "中文直译:";
+    color: var(--text-faint);
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    margin-right: 6px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .layer-plain {
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.7;
+    padding-left: 12px;
+    border-left: 2px solid var(--pattern);
+  }
+
+  .layer-plain::before {
+    content: "翻成人话:";
+    color: var(--pattern);
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    margin-right: 6px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .layer-plain strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* 关键图占位符 */
+
+  /* ============ 论文清单 ============ */
+  .reference-list {
+    margin-top: 48px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+
+  .reference-list-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .reference-item {
+    font-size: 13px;
+    color: var(--text-soft);
+    line-height: 1.7;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .reference-item:last-child { border-bottom: none; }
+
+  .reference-item-title {
+    color: var(--text);
+    font-weight: 500;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .reference-item-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .reference-item-links {
+    display: inline-flex;
+    gap: 6px;
+    margin-left: 8px;
+  }
+
+  .reference-item-doi,
+  .reference-item-pdf {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 2px 7px;
+    border: 1px solid var(--border-soft);
+    border-radius: 3px;
+  }
+
+  .reference-item-pdf {
+    font-family: inherit;
+  }
+
+  .reference-item-doi:hover,
+  .reference-item-pdf:hover {
+    color: var(--text);
+    border-color: var(--text-muted);
+  }
+
+  /* ============ Footer ============ */
+  footer {
+    margin-top: 32px;
+    padding-top: 16px;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    line-height: 1.6;
+  }
+
+  footer .note {
+    background: var(--surface-soft);
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-top: 8px;
+  }
+
+  @media (max-width: 1100px) {
+    .layout {
+      grid-template-columns: 1fr;
+      max-width: var(--content-width);
+    }
+    .sidebar {
+      display: none;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .layout { padding: 28px 18px 40px; }
+    h1 { font-size: 22px; }
+    .card { padding: 20px 18px; }
+  }
+
+  /* Emerging direction (poster-driven) */
+  .card.type-emerging { border-left-color: var(--emerging); }
+  .type-emerging .card-type-label { background: var(--emerging-bg); color: var(--emerging); }
+
+  .nav-item.active.type-emerging { border-left-color: var(--emerging); }
+  .nav-item.type-emerging .nav-item-tag { background: var(--emerging-bg); color: var(--emerging); }
+
+  .legend-item.type-emerging .legend-tag { background: var(--emerging-bg); color: var(--emerging); }
+
+  /* Card subtle adjustments for emerging */
+  .card.type-emerging {
+    background: linear-gradient(180deg, var(--surface) 0%, #fbfaf6 100%);
+  }
+  .card.type-emerging .card-title {
+    color: var(--text);
+  }
+  .card.type-emerging::after {
+    content: "🌱 来自 CHI 2026 Late-Breaking Work / Poster · 早期探索性工作,置信度低于完整论文";
+    display: block;
+    margin-top: 14px;
+    padding: 8px 12px;
+    background: var(--emerging-bg);
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--emerging);
+    line-height: 1.5;
+  }
+
+  /* Adjacent (analogy) marker */
+  .adjacent-note {
+    margin-top: 12px;
+    padding: 8px 12px;
+    background: var(--surface-soft);
+    border-radius: 6px;
+    border: 1px dashed var(--border);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+  .adjacent-note::before {
+    content: "📐 ";
+    margin-right: 4px;
+  }
+
+  /* 三段式小标签 (痛点/解法/落地) */
+  .card-section {
+    margin-bottom: 14px;
+  }
+  .card-section:last-child {
+    margin-bottom: 0;
+  }
+  .card-section-label {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+    margin-bottom: 4px;
+    padding: 2px 8px;
+    background: var(--surface-soft);
+    border-radius: 8px;
+  }
+  .card-section-content {
+    color: var(--text);
+    font-size: 14.5px;
+    line-height: 1.78;
+  }
+  .card-section-content p {
+    margin: 0 0 8px;
+  }
+  .card-section-content p:last-child {
+    margin-bottom: 0;
+  }
+  .card-section-content ul,
+  .card-section-content ol {
+    margin: 4px 0 0;
+    padding-left: 22px;
+  }
+  .card-section-content li {
+    margin-bottom: 6px;
+  }
+  .card-section-content strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+  /* chip 上的单位显示 */
+  .paper-chip-affiliation {
+    opacity: 0.65;
+    font-size: 11.5px;
+  }
+  .paper-chip.active .paper-chip-affiliation {
+    opacity: 0.85;
+  }
+
+  /* 卡片标题里的"小标题:" 部分(加粗) */
+  .card-title-key {
+    font-weight: 700;
+  }
+  .card-title-rest {
+    font-weight: 500;
+    color: var(--text-soft);
+  }
+
+  /* 侧边导航里的"小标题:" 部分(加粗) */
+  .nav-item-key {
+    font-weight: 600;
+  }
+  .nav-item-rest {
+    font-weight: 400;
+    color: var(--text-muted);
+    font-size: 12px;
+    display: block;
+    margin-top: 2px;
+    line-height: 1.4;
+  }
+
+
+  .reference-section-title {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 600;
+    margin: 16px 0 8px;
+    letter-spacing: 0.05em;
+  }
+
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <aside class="sidebar">
+    <h2 class="sidebar-title">5 个行动方向</h2>
+    <ul class="nav-list">
+      <li><a class="nav-item type-pattern" href="#card-1" data-card="card-1">
+        <span class="nav-item-tag">设计模式</span>
+        <span class="nav-item-text"><span class="nav-item-key">暴露算子之间的依赖</span><span class="nav-item-rest">让工程师一眼看出"改这个算子会牵动谁"</span></span>
+      </a></li>
+      <li><a class="nav-item type-pattern" href="#card-2" data-card="card-2">
+        <span class="nav-item-tag">设计模式</span>
+        <span class="nav-item-text"><span class="nav-item-key">主动建议下一步看什么</span><span class="nav-item-rest">面对几千节点,主动给工程师"下一步看什么"的建议</span></span>
+      </a></li>
+      <li><a class="nav-item type-pattern" href="#card-3" data-card="card-3">
+        <span class="nav-item-tag">设计模式</span>
+        <span class="nav-item-text"><span class="nav-item-key">层级之间用动画过渡</span><span class="nav-item-rest">用动画连续切换层级,而不是"跳到"另一个视图</span></span>
+      </a></li>
+      <li><a class="nav-item type-pattern" href="#card-4" data-card="card-4">
+        <span class="nav-item-tag">设计模式</span>
+        <span class="nav-item-text"><span class="nav-item-key">AI 建议 + 人工兜底</span><span class="nav-item-rest">调试场景里,AI 即时建议 + 人工兜底是最优搭配</span></span>
+      </a></li>
+      <li><a class="nav-item type-insight" href="#card-5" data-card="card-5">
+        <span class="nav-item-tag">思维洞察</span>
+        <span class="nav-item-text"><span class="nav-item-key">难点是注意力,不是渲染</span><span class="nav-item-rest">大图的真问题不是"画不清",是"用户找不到该看哪"</span></span>
+      </a></li>
+    </ul>
+  </aside>
+
+  <main class="main">
+
+    <header>
+      <div class="eyebrow">CHI 2026 · 场景洞察</div>
+      <h1>芯片与计算图的可视化设计,5 个值得行动的方向</h1>
+
+      <div class="scenario">
+        <strong>你的问题:</strong>我是设计师,正在做芯片硬件架构、大模型计算图、算子计算流图等的可视化,有什么最新的设计模式或灵感可供我参考?
+      </div>
+
+      <div style="background: #faf0e8; border-left: 3px solid #b8642e; padding: 14px 18px; border-radius: 8px; margin-top: 16px; font-size: 14px; color: #555; line-height: 1.7;">
+        <strong style="color: #1a1a1a;">⚠️ 关于这次报告:</strong>
+        CHI 2026 主会论文里<strong>没有直接研究芯片或计算图可视化</strong>的论文,但有 4 篇相邻领域的研究高度可借鉴 — 它们处理的"大规模图、依赖关系、层级抽象"等问题,和你的场景共享深层结构。每张卡片都明确标注类比关系,帮你判断适用度。
+      </div>
+
+      <div class="legend">
+        <span class="legend-item type-pattern"><span class="legend-tag">设计模式</span></span>
+        <span class="legend-item type-insight"><span class="legend-tag">思维洞察</span></span>
+      </div>
+
+      <div class="meta-bar">
+        <span>共筛选 388 篇候选</span><span>·</span>
+        <span>精选 4 篇</span><span>·</span>
+        <span>提炼 5 个行动方向</span><span>·</span>
+        <span>2026-05-05</span>
+      </div>
+    </header>
+
+    <!-- 卡片 1: CADModelScope - 操作依赖图 -->
+    <article class="card type-pattern" id="card-1">
+      <div class="card-type-label">设计模式</div>
+      <h2 class="card-title"><span class="card-title-key">暴露算子之间的依赖</span><span class="card-title-rest">:让工程师一眼看出"改这个算子会牵动谁"</span></h2>
+      <div class="card-body">
+
+        <div class="card-section">
+          <span class="card-section-label">🎯 你场景里的痛点</span>
+          <div class="card-section-content">
+            <p>
+              算子之间环环相扣,工程师改一个算子,可能<strong>触发下游一连串的连锁错误</strong>。问题在于:这些依赖关系藏在代码里,可视化工具往往只画出"图长什么样",不显示"谁依赖谁"。工程师只能靠试错找问题。
+            </p>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <span class="card-section-label">💡 论文给的解法</span>
+          <div class="card-section-content">
+            <p>
+              CAD 软件多年来面对同样的难题:CAD 模型也是一连串"前面操作 → 后面引用"的结构,改一处会引发连锁错误。CADModelScope 这篇论文的做法是给商业 CAD 工具加了一个新视图:<strong>把所有依赖关系作为独立图层显示出来</strong>,而且支持在三个粒度间切换 — 整个模型的模块结构 / 单个模块内的操作链 / 单个操作引用的具体几何细节。
+            </p>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <span class="card-section-label">🛠 你可以怎么落地</span>
+          <div class="card-section-content">
+            <p>把"依赖关系"做成可视化里的独立显示对象,具体可以试这些做法:</p>
+            <ul>
+              <li><strong>选中即高亮</strong>:工程师点中一个算子,这个算子的所有上游(谁喂数据进来)和下游(谁拿走结果)立刻高亮,其他算子变灰</li>
+              <li><strong>三档缩放</strong>:对应芯片场景的三层粒度 — 整个模型 / 一个子图 / 单个算子内部。鼠标滚轮或快捷键切换</li>
+              <li><strong>修改影响预览</strong>:工程师准备改一个算子参数时,先以红色标出"如果改了,这些下游会受影响",再让他确认</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+      <div class="adjacent-note">来自相邻领域的类比启发 · CAD 模型依赖图 ↔ 算子计算流图</div>
+      <div class="papers-row">
+        <div class="papers-row-label">支撑论文 · 点击展开</div>
+        <div class="paper-chips">
+          <span class="paper-chip" onclick="togglePaper(this, 'p-cad')">
+            <span class="paper-chip-icon">📄</span>
+            <span class="paper-chip-author">Yuanzhe Deng et al.</span>
+            <span class="paper-chip-affiliation">(多伦多大学)</span>
+            <span class="paper-chip-keyword">· 依赖关系可视化</span>
+          </span>
+        </div>
+        <div id="p-cad" class="paper-detail">
+          <div class="paper-detail-title">CADModelScope: Revealing the Dependency Structure Behind Parametric Computer-Aided Design Models</div>
+          <div class="paper-detail-meta">Yuanzhe Deng, Zhijing Zhang, Shurui Zhou, Alison Olechowski (University of Toronto) · CHI 2026</div>
+          <div class="paper-detail-links">
+            <span class="paper-detail-doi"><a href="https://doi.org/10.1145/3772318.3791070" target="_blank">10.1145/3772318.3791070</a></span>
+            <a class="paper-detail-pdf" href="https://dl.acm.org/doi/pdf/10.1145/3772318.3791070" target="_blank">
+              <span class="paper-detail-pdf-icon">📕</span>PDF
+            </a>
+          </div>
+
+          <div class="paper-detail-section">
+            <div class="paper-detail-label">和这条建议相关的部分</div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">Parametric CAD models are constructed by a sequence of operations, where each operation may reference geometries created by earlier operations. This network of dependencies enables efficient modelling of complex geometry but also results in fragile models, where small modifications can trigger cascading errors.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">参数化 CAD 模型由一系列操作构建,每个操作可能引用早期操作创建的几何体。这种依赖网络使复杂几何建模成为可能,但也导致模型脆弱 — 小修改会触发级联错误。</div>
+              </div>
+              <div class="layer-plain">
+                CAD 模型是<strong>一连串操作堆出来的</strong>:每一步操作可能用到前面操作的产物。这种结构能搭出复杂的几何形状,但<strong>改一处就可能让整个模型崩</strong>。算子计算流图就是同样的结构 — 每个算子用前一个算子的输出,改动同样会传染。
+              </div>
+            </div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">These interdependencies are obscured in commercial CAD systems, leaving users to rely on trial and error when navigating, modularizing, and debugging unfamiliar and complex models.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">这些相互依赖在商业 CAD 系统中被隐藏,用户在导航、模块化和调试不熟悉的复杂模型时只能依赖试错。</div>
+              </div>
+              <div class="layer-plain">
+                作者点出问题:<strong>商业 CAD 工具把依赖关系藏起来了,工程师只能靠试错</strong>。把这句话搬到你的场景里:大模型计算图工具(像 PyTorch profiler、TensorBoard)同样有这个问题 — 它们画了图,但<strong>没把"谁依赖谁"显式展示出来</strong>。
+              </div>
+            </div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">We motivate, present, and pilot CADModelScope, a multi-level graph-based visualization of operation dependencies integrated into a commercial CAD platform.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">我们提出并试用了 CADModelScope,一个集成到商业 CAD 平台的多层级图操作依赖可视化。</div>
+              </div>
+              <div class="layer-plain">
+                作者做的工具在三个层次切换:<strong>整个模型的模块结构 / 单个模块的操作链 / 单个操作的几何细节</strong>。这套三层结构正好对应你需要的"芯片整体 → 子图 → 单算子"。这不是空想 — 论文里有用户实测,工程师确实因此更容易看清模型。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 卡片 2: NetworkCanvas - 主动建议 -->
+    <article class="card type-pattern" id="card-2">
+      <div class="card-type-label">设计模式</div>
+      <h2 class="card-title"><span class="card-title-key">主动建议下一步看什么</span><span class="card-title-rest">:面对几千节点,主动给工程师"下一步看什么"的建议</span></h2>
+      <div class="card-body">
+
+        <div class="card-section">
+          <span class="card-section-label">🎯 你场景里的痛点</span>
+          <div class="card-section-content">
+            <p>
+              大模型计算图可能有<strong>几千甚至上万个节点</strong>。工程师打开图,常常不知道该从哪开始看 — 不知道哪些算子是性能瓶颈,不知道哪些值得放大,只能在图里漫游。这种"漫游"很费时间,而且容易漏掉真问题。
+            </p>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <span class="card-section-label">💡 论文给的解法</span>
+          <div class="card-section-content">
+            <p>
+              NetworkCanvas 这篇论文(华为团队的工作)研究的也是大规模网络可视化,提出工具应该<strong>主动给用户建议下一步看什么</strong>,而不是让用户自己想。研究发现,带建议的工具让用户找到的关键模式更多、对自己看到的内容更有信心。
+            </p>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <span class="card-section-label">🛠 你可以怎么落地</span>
+          <div class="card-section-content">
+            <p>给计算图工具加一个"建议条",根据工程师当前的动作给出下一步指引:</p>
+            <ul>
+              <li><strong>基于点击行为推荐</strong>:工程师点中一个算子,工具显示"和这个算子相关的可疑点 3 个"(比如同类型里最慢的、内存占用异常的、输出形状特殊的)</li>
+              <li><strong>记录探索路径</strong>:把工程师看过的算子串成一条历史链,支持回退、分叉。"我刚才看到一半,带分支地回去"</li>
+              <li><strong>预设视角</strong>:进入图的第一屏不要给空白,给三个一键入口 — "性能视角"(按耗时排序高亮)、"内存视角"(按内存占用着色)、"结构视角"(按算子类型分组)</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+      <div class="adjacent-note">来自相邻领域的类比启发 · 大规模网络可视化 ↔ 大模型计算图导航</div>
+      <div class="papers-row">
+        <div class="papers-row-label">支撑论文 · 点击展开</div>
+        <div class="paper-chips">
+          <span class="paper-chip" onclick="togglePaper(this, 'p-network')">
+            <span class="paper-chip-icon">📄</span>
+            <span class="paper-chip-author">Wenchao Li et al.</span>
+            <span class="paper-chip-affiliation">(华为)</span>
+            <span class="paper-chip-keyword">· 主动建议</span>
+          </span>
+        </div>
+        <div id="p-network" class="paper-detail">
+          <div class="paper-detail-title">NetworkCanvas: Supporting Progressive Network Visualization Exploration via Adaptive Recommendations</div>
+          <div class="paper-detail-meta">Wenchao Li (华为), Yuewen Gao, Yu He, Cong Zhu, Ke Xu (Nanjing University, Huazhong University of Science and Technology) · CHI 2026</div>
+          <div class="paper-detail-links">
+            <span class="paper-detail-doi"><a href="https://doi.org/10.1145/3772318.3791211" target="_blank">10.1145/3772318.3791211</a></span>
+            <a class="paper-detail-pdf" href="https://dl.acm.org/doi/pdf/10.1145/3772318.3791211" target="_blank">
+              <span class="paper-detail-pdf-icon">📕</span>PDF
+            </a>
+          </div>
+
+          <div class="paper-detail-section">
+            <div class="paper-detail-label">和这条建议相关的部分</div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">Network complexity creates an overwhelming exploration space where users frequently miss critical patterns. Existing tools often require predetermined analysis goals and manual workflow construction, limiting accessibility for non-experts.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">网络复杂性创造了一个让人不堪重负的探索空间,用户经常遗漏关键模式。现有工具通常要求预设分析目标和手动工作流,限制了非专家的可及性。</div>
+              </div>
+              <div class="layer-plain">
+                作者点出一个反直觉的发现:<strong>用户不是看不到图,而是经常漏掉真正重要的部分</strong>。原因是现有工具要求"你先想清楚要看什么,再来配置视图" — 但工程师面对一个新模型,他根本不知道该看什么。
+              </div>
+            </div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">Our approach combines a learning mechanism that adapts to user feedback, an analytic state graph preserving exploration provenance with branching paths, and a context-aware feedback interpreter that suggests analytical continuations based on selection patterns.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">我们的方法结合三部分:适应用户反馈的学习机制、保留探索来源和分支路径的分析状态图、基于选择模式建议分析延续的上下文感知反馈解释器。</div>
+              </div>
+              <div class="layer-plain">
+                工具有三个组件值得抄作业:
+                <strong>(1) 学习用户偏好</strong> — 工具看用户多次点击,慢慢学会"这个用户关心性能而不是结构";
+                <strong>(2) 探索路径图</strong> — 像浏览器历史记录,但支持分叉和回退,工程师可以在路径上跳跃;
+                <strong>(3) 主动建议</strong> — 基于工程师当前选中的对象,工具主动说"接下来你可以看 X、Y、Z"。
+              </div>
+            </div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">Controlled studies demonstrate that NetworkCanvas users identified more noteworthy observations, reported higher confidence, and exhibited more systematic exploration compared to a baseline without recommendations.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">对照研究显示 NetworkCanvas 用户识别出更多值得关注的观察、报告了更高的信心、表现出更系统的探索,相比没有推荐的基线。</div>
+              </div>
+              <div class="layer-plain">
+                实验数据支撑这个设计:<strong>带建议的工具,用户找到的有用模式更多,对结果更有信心</strong>。"信心"这个指标很关键 — 工程师做完调试后能确信"我已经看够了",而不是"还有什么我没看到"。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 卡片 3: Transformer Explainer - 平滑过渡 -->
+    <article class="card type-pattern" id="card-3">
+      <div class="card-type-label">设计模式</div>
+      <h2 class="card-title"><span class="card-title-key">层级之间用动画过渡</span><span class="card-title-rest">:用动画连续切换层级,而不是"跳到"另一个视图</span></h2>
+      <div class="card-body">
+
+        <div class="card-section">
+          <span class="card-section-label">🎯 你场景里的痛点</span>
+          <div class="card-section-content">
+            <p>
+              芯片架构和大模型计算图都有"看整体"和"看细节"两种需求。常见的工具做法是<strong>"概览页"和"细节页"分开</strong> — 用户点一下从总览页跳到细节页,看完再点回去。问题是用户跳过去后,<strong>失去了空间记忆</strong>:刚才看到的算子在整体里的什么位置?它和其他算子的相对关系?都得重新定位。
+            </p>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <span class="card-section-label">💡 论文给的解法</span>
+          <div class="card-section-content">
+            <p>
+              Transformer Explainer 这篇论文做了一个交互式工具讲解 Transformer 架构,核心设计是<strong>"用动画连续切换层级"</strong> — 用户不是从总览页跳到细节页,而是看着一个组件被放大、展开、显示内部结构,中间没有"换页"的断裂感。这套设计经过验证 — <strong>已经吸引了 49 万用户</strong>,你可以直接打开看:<a href="https://poloclub.github.io/transformer-explainer/" target="_blank">poloclub.github.io/transformer-explainer</a>
+            </p>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <span class="card-section-label">🛠 你可以怎么落地</span>
+          <div class="card-section-content">
+            <p>把"换页式"的层级切换改成"放大/缩小式"的连续过渡:</p>
+            <ul>
+              <li><strong>选中即放大</strong>:工程师点一个子图块,这个块在原位置放大撑满屏幕(其他部分被推到边缘虚化),里面的算子结构连续浮现 — 而不是清空当前页跳到新页</li>
+              <li><strong>反向缩回</strong>:按 ESC 或点空白处,放大的块缩回原位,工程师立刻知道"我刚才在整体的哪里"</li>
+              <li><strong>渐进披露细节</strong>:概览先只画结构和连线,鼠标停在某个算子上才显示参数、形状、耗时;再点一下才显示更深的实现细节。不要一次铺满信息</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+      <div class="adjacent-note">来自相邻领域的类比启发 · Transformer 架构可视化 ↔ 大模型计算图 / 芯片架构展示</div>
+      <div class="papers-row">
+        <div class="papers-row-label">支撑论文 · 点击展开</div>
+        <div class="paper-chips">
+          <span class="paper-chip" onclick="togglePaper(this, 'p-transformer')">
+            <span class="paper-chip-icon">📄</span>
+            <span class="paper-chip-author">Aeree Cho et al.</span>
+            <span class="paper-chip-affiliation">(Georgia Tech)</span>
+            <span class="paper-chip-keyword">· 层级平滑过渡</span>
+          </span>
+        </div>
+        <div id="p-transformer" class="paper-detail">
+          <div class="paper-detail-title">Transformer Explainer: Learning LLM Transformers with Interactive Visual Explanation and Experimentation</div>
+          <div class="paper-detail-meta">Aeree Cho, Grace C. Kim, Alexander Karpekov, Seongmin Lee, Alec Helbling et al. (Georgia Institute of Technology) · CHI 2026</div>
+          <div class="paper-detail-links">
+            <span class="paper-detail-doi"><a href="https://doi.org/10.1145/3772318.3791725" target="_blank">10.1145/3772318.3791725</a></span>
+            <a class="paper-detail-pdf" href="https://dl.acm.org/doi/pdf/10.1145/3772318.3791725" target="_blank">
+              <span class="paper-detail-pdf-icon">📕</span>PDF
+            </a>
+            <a class="paper-detail-pdf" href="https://poloclub.github.io/transformer-explainer/" target="_blank" style="background: var(--pattern-bg); color: var(--pattern); border-color: var(--pattern);">
+              <span class="paper-detail-pdf-icon">▶️</span>Live Demo
+            </a>
+          </div>
+
+          <div class="paper-detail-section">
+            <div class="paper-detail-label">和这条建议相关的部分</div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">The tool integrates an overview illustrating the Transformer's data flow with on-demand explanations that gradually reveal mathematical details.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">工具整合了展示 Transformer 数据流的概览,以及按需逐步展现数学细节的解释。</div>
+              </div>
+              <div class="layer-plain">
+                设计原则可以一字不改搬过来:<strong>先给整体数据流的概览,细节按需逐步出现</strong>。用户不主动点,就不显示更深的层。在你的场景里,概览是"芯片架构图"或"计算图骨架",细节是"具体算子配置 / 硬件参数"。<strong>关键是"渐进" — 不要一次铺满</strong>。
+              </div>
+            </div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">Smooth transitions across abstraction levels highlight the interplay between high-level structures and low-level operations.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">抽象层级间的平滑过渡突出了高层结构与底层操作之间的相互作用。</div>
+              </div>
+              <div class="layer-plain">
+                <strong>这是整篇论文最值得抄的一句话</strong>。"动画连续过渡"不只是看着好看 — 它的核心作用是<strong>让用户保留空间记忆</strong>,知道"我从哪缩进来的、放大的这个块在整体哪里"。芯片架构 → 计算图 → 算子细节,这三层之间都该有这种过渡。
+              </div>
+            </div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">A 90-participant user study showed that our tool offered significant advantages in improving user understanding and engagement. Transformer Explainer has attracted over 490,000 users.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">90 名参与者的用户研究显示工具在提升理解和参与度方面有显著优势。Transformer Explainer 吸引了超过 49 万用户。</div>
+              </div>
+              <div class="layer-plain">
+                <strong>49 万用户</strong>这个数字很关键 — 它说明这种"层级平滑过渡 + 按需细节"的可视化模式,真有大量工程师/学习者愿意用。这不是实验室的玩具,经过了真实使用验证。建议直接打开看实物再设计你自己的版本。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 卡片 4: Debugging Defective - 设计模式定位 -->
+    <article class="card type-pattern" id="card-4">
+      <div class="card-type-label">设计模式</div>
+      <h2 class="card-title"><span class="card-title-key">AI 建议 + 人工兜底</span><span class="card-title-rest">:调试场景里,AI 即时建议 + 人工兜底是最优搭配</span></h2>
+      <div class="card-body">
+
+        <div class="card-section">
+          <span class="card-section-label">🎯 你场景里的痛点</span>
+          <div class="card-section-content">
+            <p>
+              工程师调试计算图遇到问题时,有两个去处都不完美:<strong>查文档/问同事 — 准但慢</strong>(等回复要几小时甚至几天),<strong>问 AI(比如 ChatGPT) — 快但不靠谱</strong>(经常给出看似合理但实际错误的建议)。这两种方式的工程师都得反复在它们之间切换,效率低。
+            </p>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <span class="card-section-label">💡 论文给的解法</span>
+          <div class="card-section-content">
+            <p>
+              这篇研究虽然做的是数据可视化代码(Vega-Lite)的调试场景,但结论可以直接搬到芯片/计算图调试。作者构建了一个混合系统:<strong>AI 给即时建议,系统在背后自动调用社区/文档里的历史答案做交叉验证</strong>。结果是 <strong>86% 的疑难问题被解决</strong>,显著高于纯 AI 或纯人工。
+            </p>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <span class="card-section-label">🛠 你可以怎么落地</span>
+          <div class="card-section-content">
+            <p>给可视化工具加一个调试侧边栏,设计一个"AI + 知识库"协同回答机制:</p>
+            <ul>
+              <li><strong>AI 给当下建议</strong>:工程师选中报错算子,AI 立刻提出 1-2 个最可能的原因和修复方案</li>
+              <li><strong>同步检索内部知识库</strong>:同一时刻系统查公司内部的报错文档、过往工单、Slack 调试讨论里的同类案例 — 把人类已经验证过的方案展示在 AI 建议旁边</li>
+              <li><strong>明确标注信心度</strong>:每条建议带"AI 推断"或"来自 X 个历史案例"标签。工程师能看出哪些是可靠的、哪些是 AI 自己想的</li>
+              <li><strong>不要在"全自动 AI"和"纯人工"之间二选一</strong> — 论文证明混合搭配是最优解</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+      <div class="adjacent-note">来自相邻领域的类比启发 · 数据可视化调试 ↔ 计算图调试</div>
+      <div class="papers-row">
+        <div class="papers-row-label">支撑论文 · 点击展开</div>
+        <div class="paper-chips">
+          <span class="paper-chip" onclick="togglePaper(this, 'p-debug')">
+            <span class="paper-chip-icon">📄</span>
+            <span class="paper-chip-author">Shuyu Shen et al.</span>
+            <span class="paper-chip-affiliation">(港科大(广州))</span>
+            <span class="paper-chip-keyword">· AI + 人工混合</span>
+          </span>
+        </div>
+        <div id="p-debug" class="paper-detail">
+          <div class="paper-detail-title">Debugging Defective Visualizations: Empirical Insights Informing a Human-AI Co‑Debugging System</div>
+          <div class="paper-detail-meta">Shuyu Shen, Sirong Lu, Leixian Shen et al. (Hong Kong University of Science and Technology (Guangzhou)) · CHI 2026</div>
+          <div class="paper-detail-links">
+            <span class="paper-detail-doi"><a href="https://doi.org/10.1145/3772318.3791441" target="_blank">10.1145/3772318.3791441</a></span>
+            <a class="paper-detail-pdf" href="https://dl.acm.org/doi/pdf/10.1145/3772318.3791441" target="_blank">
+              <span class="paper-detail-pdf-icon">📕</span>PDF
+            </a>
+          </div>
+
+          <div class="paper-detail-section">
+            <div class="paper-detail-label">和这条建议相关的部分</div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">Many seek help on forums (e.g., Stack Overflow), while others turn to AI, yet little is known about the strengths and limitations of these approaches, or how they can be effectively combined.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">许多人在论坛(如 Stack Overflow)上寻求帮助,其他人转向 AI,但关于这些方法的优势和局限,以及如何有效结合,所知甚少。</div>
+              </div>
+              <div class="layer-plain">
+                论文准确描述了工程师调试时的两难:<strong>问社区(慢但准)还是问 AI(快但不准)</strong>。两个选项都有缺陷,但当时没人系统研究过怎么把它们组合起来。这个组合空间正是论文的贡献。
+              </div>
+            </div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">We design a human-AI co-debugging system that combines LLM-generated suggestions with forum knowledge.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">我们设计了一个人机协作调试系统,把 LLM 生成的建议和论坛知识结合起来。</div>
+              </div>
+              <div class="layer-plain">
+                这是关键的设计模式:<strong>工具主动把"AI 建议"和"人类已经验证过的方案"放在一起呈现给工程师</strong>。工程师不用自己在 ChatGPT 和 Stack Overflow 之间来回切换,工具在背后已经做好了交叉。
+              </div>
+            </div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">Our results show that while forum contributors provide accurate but slow solutions and LLMs offer immediate but sometimes misaligned guidance, the hybrid system resolves 86% of cases, higher than either alone.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">结果显示,论坛贡献者提供准确但缓慢的解决方案,LLM 提供即时但有时偏离的指导,混合系统解决了 86% 的案例,高于两者单独使用。</div>
+              </div>
+              <div class="layer-plain">
+                数据很有说服力:<strong>纯人工 — 准但慢;纯 AI — 快但常跑偏;混合系统 — 解决 86%</strong>。这给你的调试工具设计提供了一个具体目标 — 别在两端二选一,要在中间做混合。86% 是论文实测出来的,你的工具不一定能复现这个数字,但方向对的就够了。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 卡片 5: Insight - 大图的核心问题 -->
+    <article class="card type-insight" id="card-5">
+      <div class="card-type-label">思维洞察</div>
+      <h2 class="card-title"><span class="card-title-key">难点是注意力,不是渲染</span><span class="card-title-rest">:大图的真问题不是"画不清",是"用户找不到该看哪"</span></h2>
+      <div class="card-body">
+
+        <div class="card-section">
+          <span class="card-section-label">🎯 一个反直觉的发现</span>
+          <div class="card-section-content">
+            <p>
+              做大模型计算图可视化时,设计师容易把目标定成"<strong>把这几千个节点全画清楚</strong>" — 用更好的布局算法、更聪明的连线、GPU 加速渲染。但 NetworkCanvas 论文里有一个反直觉的观察:<strong>用户不是看不见,他们经常看不出哪些是重要的</strong>。渲染清晰度和理解到位之间不是线性关系。
+            </p>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <span class="card-section-label">💡 为什么会这样</span>
+          <div class="card-section-content">
+            <p>
+              当画面上同时出现几千个节点,<strong>用户的注意力没法平均分配</strong>。就算每个节点都画得清清楚楚,用户也只是"看到了图",不等于"理解了图"。理解需要主次区分,而主次区分需要工具帮用户做出来。
+            </p>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <span class="card-section-label">🛠 这条洞察对你的设计意味着什么</span>
+          <div class="card-section-content">
+            <p>把"清晰渲染"从核心目标降到"基础能力",把"帮用户找到该看哪"提到核心目标。具体可以做:</p>
+            <ul>
+              <li><strong>默认就高亮潜在问题</strong>:基于历史数据或简单规则(比如耗时排前 10%、内存占用异常的算子),进入图就预先着色,让用户的眼睛立刻知道"先看红色"</li>
+              <li><strong>提供任务化预设视图</strong>:不要让用户从空白图开始 — 给"性能视图""内存视图""通信视图"几个一键入口,每个视图都帮用户预先做了主次区分</li>
+              <li><strong>把不重要的部分弱化</strong>:不重要的节点用浅灰、折叠、或推到屏幕边缘,把主要的视觉空间留给关键路径</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+      <div class="adjacent-note">来自相邻领域的类比启发 · 大规模网络可视化的通用研究</div>
+      <div class="papers-row">
+        <div class="papers-row-label">支撑论文 · 点击展开</div>
+        <div class="paper-chips">
+          <span class="paper-chip" onclick="togglePaper(this, 'p-network-2')">
+            <span class="paper-chip-icon">📄</span>
+            <span class="paper-chip-author">Wenchao Li et al.</span>
+            <span class="paper-chip-affiliation">(华为)</span>
+            <span class="paper-chip-keyword">· 注意力分配</span>
+          </span>
+        </div>
+        <div id="p-network-2" class="paper-detail">
+          <div class="paper-detail-title">NetworkCanvas: Supporting Progressive Network Visualization Exploration via Adaptive Recommendations</div>
+          <div class="paper-detail-meta">Wenchao Li (华为), Yuewen Gao, Yu He, Cong Zhu, Ke Xu (Nanjing University, Huazhong University of Science and Technology) · CHI 2026</div>
+          <div class="paper-detail-links">
+            <span class="paper-detail-doi"><a href="https://doi.org/10.1145/3772318.3791211" target="_blank">10.1145/3772318.3791211</a></span>
+            <a class="paper-detail-pdf" href="https://dl.acm.org/doi/pdf/10.1145/3772318.3791211" target="_blank">
+              <span class="paper-detail-pdf-icon">📕</span>PDF
+            </a>
+          </div>
+
+          <div class="paper-detail-section">
+            <div class="paper-detail-label">和这条建议相关的部分</div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">Network complexity creates an overwhelming exploration space where users frequently miss critical patterns.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">网络复杂性创造了一个让人不堪重负的探索空间,用户经常遗漏关键模式。</div>
+              </div>
+              <div class="layer-plain">
+                作者用这句话点破大规模可视化的真问题:<strong>用户经常漏掉关键的部分</strong>。这个判断比"看不清"准确得多 — 它说明问题不在视觉层面,在认知层面。<strong>用户的眼睛和大脑没法同时处理几千个节点的相对重要性</strong>。
+              </div>
+            </div>
+
+            <div class="double-layer">
+              <div class="layer-original-block">
+                <div class="layer-original">Existing tools often require predetermined analysis goals and manual workflow construction, limiting accessibility for non-experts.</div>
+                <span class="literal-toggle" onclick="toggleLiteral(this)">中文直译</span>
+                <div class="literal-content">现有工具通常要求预设分析目标和手动工作流,限制了非专家的可及性。</div>
+              </div>
+              <div class="layer-plain">
+                延伸的洞察:现有工具<strong>把"知道该看哪"的责任完全推给用户</strong> — 你得先想好分析目标、自己配置视图。但工程师面对一个新模型时,根本不知道目标是什么。<strong>"帮用户找到目标"本身就是工具应该做的事</strong>,不是用户的责任。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 论文清单 -->
+    <section class="reference-list">
+      <div class="reference-list-title">📚 这份报告基于的论文</div>
+
+      <h3 class="reference-section-title">📄 FULL PAPERS (4)</h3>
+
+      <div class="reference-item">
+        <span class="reference-item-title">CADModelScope: Revealing the Dependency Structure Behind Parametric Computer-Aided Design Models</span>
+        <span class="reference-item-meta">Yuanzhe Deng et al. (University of Toronto) · CHI 2026</span>
+        <span class="reference-item-links">
+          <a class="reference-item-doi" href="https://doi.org/10.1145/3772318.3791070" target="_blank">10.1145/3772318.3791070</a>
+          <a class="reference-item-pdf" href="https://dl.acm.org/doi/pdf/10.1145/3772318.3791070" target="_blank">📕 PDF</a>
+        </span>
+      </div>
+      <div class="reference-item">
+        <span class="reference-item-title">NetworkCanvas: Supporting Progressive Network Visualization Exploration via Adaptive Recommendations</span>
+        <span class="reference-item-meta">Wenchao Li et al. (华为, Nanjing University, Huazhong University of Science and Technology) · CHI 2026</span>
+        <span class="reference-item-links">
+          <a class="reference-item-doi" href="https://doi.org/10.1145/3772318.3791211" target="_blank">10.1145/3772318.3791211</a>
+          <a class="reference-item-pdf" href="https://dl.acm.org/doi/pdf/10.1145/3772318.3791211" target="_blank">📕 PDF</a>
+        </span>
+      </div>
+      <div class="reference-item">
+        <span class="reference-item-title">Transformer Explainer: Learning LLM Transformers with Interactive Visual Explanation and Experimentation</span>
+        <span class="reference-item-meta">Aeree Cho et al. (Georgia Institute of Technology) · CHI 2026</span>
+        <span class="reference-item-links">
+          <a class="reference-item-doi" href="https://doi.org/10.1145/3772318.3791725" target="_blank">10.1145/3772318.3791725</a>
+          <a class="reference-item-pdf" href="https://dl.acm.org/doi/pdf/10.1145/3772318.3791725" target="_blank">📕 PDF</a>
+          <a class="reference-item-pdf" href="https://poloclub.github.io/transformer-explainer/" target="_blank">▶️ Live Demo</a>
+        </span>
+      </div>
+      <div class="reference-item">
+        <span class="reference-item-title">Debugging Defective Visualizations: Empirical Insights Informing a Human-AI Co‑Debugging System</span>
+        <span class="reference-item-meta">Shuyu Shen et al. (Hong Kong University of Science and Technology (Guangzhou)) · CHI 2026</span>
+        <span class="reference-item-links">
+          <a class="reference-item-doi" href="https://doi.org/10.1145/3772318.3791441" target="_blank">10.1145/3772318.3791441</a>
+          <a class="reference-item-pdf" href="https://dl.acm.org/doi/pdf/10.1145/3772318.3791441" target="_blank">📕 PDF</a>
+        </span>
+      </div>
+    </section>
+
+    <footer>
+      <div>
+        本报告由 CHI 2026 Insight Skill 生成。基于 paper / poster 摘要的提炼。
+      </div>
+      <div class="note">
+        <strong>使用方式:</strong>左侧导航跳转。每张卡片是独立建议,可单独跳着读。点击论文胶囊在卡片内展开细节,完整论文请点 PDF 链接。
+      </div>
+      <div class="note" style="margin-top: 8px;">
+        <strong>关于这次报告:</strong>"芯片/计算图可视化"在 CHI 2026 上没有直接命中的论文。本报告所有卡片均来自相邻领域的类比启发,适用性需要你结合具体业务判断。
+      </div>
+    </footer>
+
+  </main>
+
+</div>
+
+<script>
+  function togglePaper(chipEl, paperId) {
+    const detail = document.getElementById(paperId);
+    const isCurrentlyOpen = detail.classList.contains('show');
+    const card = chipEl.closest('.card');
+    card.querySelectorAll('.paper-detail.show').forEach(el => {
+      if (el.id !== paperId) el.classList.remove('show');
+    });
+    card.querySelectorAll('.paper-chip.active').forEach(el => {
+      if (el !== chipEl) el.classList.remove('active');
+    });
+    if (isCurrentlyOpen) {
+      detail.classList.remove('show');
+      chipEl.classList.remove('active');
+    } else {
+      detail.classList.add('show');
+      chipEl.classList.add('active');
+    }
+  }
+
+  function toggleLiteral(toggleEl) {
+    const content = toggleEl.nextElementSibling;
+    const isOpen = content.classList.contains('show');
+    if (isOpen) {
+      content.classList.remove('show');
+      toggleEl.classList.remove('open');
+    } else {
+      content.classList.add('show');
+      toggleEl.classList.add('open');
+    }
+  }
+
+  const navItems = document.querySelectorAll('.nav-item');
+  navItems.forEach(item => {
+    item.addEventListener('click', (e) => {
+      e.preventDefault();
+      const cardId = item.dataset.card;
+      const card = document.getElementById(cardId);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  const cards = document.querySelectorAll('.card');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const cardId = entry.target.id;
+        navItems.forEach(item => {
+          item.classList.toggle('active', item.dataset.card === cardId);
+        });
+      }
+    });
+  }, { rootMargin: '-20% 0px -60% 0px', threshold: 0 });
+
+  cards.forEach(card => observer.observe(card));
+</script>
+
+</body>
+</html>

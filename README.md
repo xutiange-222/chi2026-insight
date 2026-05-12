@@ -144,6 +144,8 @@ skill 的流程分为 7 步：
 
 ```text
 chi2026-insight.zip
+examples/
+└── chi2026_insight_chip-visualization.html
 ```
 
 zip 内部包含：
@@ -165,8 +167,12 @@ chi2026-insight/
 ├── assets/
 │   ├── html_template_guide.md
 │   └── template_styles.css
+├── examples/
+│   └── chi2026_insight_chip-visualization.html
 └── output_chi2026_reports/
 ```
+
+`examples/chi2026_insight_chip-visualization.html` 是一个真实生成案例，展示这个 skill 如何把芯片硬件架构和大模型计算图可视化场景，转译成 CHI 2026 研究支持的设计行动卡片。
 
 ## 反馈方向
 
@@ -319,6 +325,8 @@ Before using insights for formal product decisions, read the original paper thro
 
 ```text
 chi2026-insight.zip
+examples/
+└── chi2026_insight_chip-visualization.html
 ```
 
 Inside the zip:
@@ -340,8 +348,12 @@ chi2026-insight/
 ├── assets/
 │   ├── html_template_guide.md
 │   └── template_styles.css
+├── examples/
+│   └── chi2026_insight_chip-visualization.html
 └── output_chi2026_reports/
 ```
+
+`examples/chi2026_insight_chip-visualization.html` is a real generated case. It shows how the skill translates a chip hardware architecture and large-model computation graph visualization scenario into design action cards grounded in CHI 2026 research.
 
 ## Feedback
 
